@@ -1,0 +1,9 @@
+.venv/
+data/
+notebooks/
+mlruns/
+mlflow.db
+__pycache__/
+.git/
+.pytest_cache/
+tests/

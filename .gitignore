@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+
+# Data, MLflow artifacts, and exported model
+data/
+mlruns/
+mlflow.db
+model/
+.pytest_cache/

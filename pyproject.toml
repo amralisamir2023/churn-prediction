@@ -1,0 +1,32 @@
+[project]
+name = "churn-prediction"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "omart", email = "omart200519@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.168.1",
+    "mlflow>=3.18.1",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "scikit-learn>=1.10.0",
+    "structlog>=26.1.0",
+]
+
+[project.scripts]
+train = "churn_prediction.train:main"
+register = "churn_prediction.register:main"
+export = "churn_prediction.export:main"
+predict = "churn_prediction.predict:main"
+
+[build-system]
+requires = ["uv_build>=0.12.1,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
