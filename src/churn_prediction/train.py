@@ -22,6 +22,7 @@ def split_data(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         df,
         test_size=config.TEST_SIZE,
         random_state=config.RANDOM_STATE,
+        stratify=df[config.TARGET],
     )
 
 
@@ -62,7 +63,8 @@ def run_experiment(
     params: dict,
 ) -> None:
     """Train, evaluate, and log a single experiment run to MLflow."""
-    with mlflow.start_run():
+    hyper = "_".join(f"{k}={v}" for k, v in params.items() if k != "model")
+    with mlflow.start_run(run_name=f"{params['model']}_{hyper}"):
         pipeline = train_model(df_train, model)
         accuracy, roc_auc = evaluate(pipeline, df_val)
 

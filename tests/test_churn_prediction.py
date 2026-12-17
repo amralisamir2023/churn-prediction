@@ -1,3 +1,7 @@
+"""Tests that run without the real dataset, MLflow, or an exported model."""
+
+import random
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -6,11 +10,12 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 
-from churn_prediction import config
+from churn_prediction import api, config
 from churn_prediction.data import clean_data
+from churn_prediction.predict import predict
+from churn_prediction.report import build_report
 from churn_prediction.schemas import Customer
 from churn_prediction.train import evaluate, split_data, train_model
-
 
 VALID_CUSTOMER = {
     "gender": "female",
@@ -33,6 +38,56 @@ VALID_CUSTOMER = {
     "monthlycharges": 24.8,
     "totalcharges": 24.8,
 }
+
+CHOICES = {
+    "gender": ["female", "male"],
+    "seniorcitizen": [0, 1],
+    "partner": ["yes", "no"],
+    "dependents": ["yes", "no"],
+    "phoneservice": ["yes", "no"],
+    "multiplelines": ["yes", "no", "no_phone_service"],
+    "internetservice": ["dsl", "fiber_optic", "no"],
+    "onlinesecurity": ["yes", "no", "no_internet_service"],
+    "onlinebackup": ["yes", "no", "no_internet_service"],
+    "deviceprotection": ["yes", "no", "no_internet_service"],
+    "techsupport": ["yes", "no", "no_internet_service"],
+    "streamingtv": ["yes", "no", "no_internet_service"],
+    "streamingmovies": ["yes", "no", "no_internet_service"],
+    "contract": ["month-to-month", "one_year", "two_year"],
+    "paperlessbilling": ["yes", "no"],
+    "paymentmethod": [
+        "electronic_check",
+        "mailed_check",
+        "bank_transfer_(automatic)",
+        "credit_card_(automatic)",
+    ],
+}
+
+
+def make_dataset(rows: int = 300) -> pd.DataFrame:
+    """Build a small, deterministic, cleaned-looking dataset with both classes."""
+    rng = random.Random(config.RANDOM_STATE)
+    records = []
+    for _ in range(rows):
+        record = {col: rng.choice(values) for col, values in CHOICES.items()}
+        record["tenure"] = rng.randint(0, 72)
+        record["monthlycharges"] = round(rng.uniform(18, 118), 2)
+        record["totalcharges"] = round(record["tenure"] * record["monthlycharges"], 2)
+        churn_chance = 0.6 if record["contract"] == "month-to-month" else 0.1
+        record[config.TARGET] = int(rng.random() < churn_chance)
+        records.append(record)
+    return pd.DataFrame(records)
+
+
+@pytest.fixture(scope="module")
+def dataset() -> pd.DataFrame:
+    return make_dataset()
+
+
+@pytest.fixture(scope="module")
+def pipeline(dataset):
+    df_train, _ = split_data(dataset)
+    return train_model(df_train, LogisticRegression(solver="liblinear"))
 
 
 def test_clean_data_normalizes_and_coerces():
@@ -64,67 +119,106 @@ def test_clean_data_normalizes_and_coerces():
     cleaned = clean_data(raw)
     assert "monthlycharges" in cleaned.columns
     assert cleaned["contract"].tolist() == ["month-to-month", "one_year"]
+    assert cleaned["internetservice"].tolist() == ["dsl", "fiber_optic"]
     assert cleaned["totalcharges"].tolist() == [0.0, 840.0]
     assert cleaned["churn"].tolist() == [0, 1]
 
 
-def test_customer_schema_validation():
-    customer = Customer(**VALID_CUSTOMER)
-    assert customer.tenure == 1
+def test_customer_schema_accepts_valid_and_rejects_invalid():
+    assert Customer(**VALID_CUSTOMER).tenure == 1
 
-    bad_contract = {**VALID_CUSTOMER, "contract": "monthly"}
+    for bad in (
+        {"contract": "monthly"},
+        {"tenure": -5},
+        {"monthlycharges": 0},
+        {"seniorcitizen": 2},
+        {"gender": "other"},
+    ):
+        with pytest.raises(ValidationError):
+            Customer(**{**VALID_CUSTOMER, **bad})
+
+
+def test_customer_schema_rejects_missing_field():
+    incomplete = {k: v for k, v in VALID_CUSTOMER.items() if k != "contract"}
     with pytest.raises(ValidationError):
-        Customer(**bad_contract)
-
-    bad_tenure = {**VALID_CUSTOMER, "tenure": -5}
-    with pytest.raises(ValidationError):
-        Customer(**bad_tenure)
-
-    bad_charges = {**VALID_CUSTOMER, "monthlycharges": 0}
-    with pytest.raises(ValidationError):
-        Customer(**bad_charges)
+        Customer(**incomplete)
 
 
-def test_three_models_train_and_evaluate():
-    raw = pd.DataFrame([VALID_CUSTOMER | {"churn": 1 if i % 3 == 0 else 0} for i in range(30)])
-    df_train, df_val = split_data(raw)
+def test_split_is_stratified_and_reproducible(dataset):
+    train_a, val_a = split_data(dataset)
+    train_b, _ = split_data(dataset)
+    assert train_a.index.equals(train_b.index)
+    assert len(val_a) == pytest.approx(len(dataset) * config.TEST_SIZE, abs=1)
+    assert train_a.churn.mean() == pytest.approx(val_a.churn.mean(), abs=0.03)
 
+
+def test_three_models_train_and_evaluate(dataset):
+    df_train, df_val = split_data(dataset)
     models = [
         LogisticRegression(solver="liblinear", C=1.0),
         DecisionTreeClassifier(max_depth=3, random_state=config.RANDOM_STATE),
-        RandomForestClassifier(n_estimators=10, max_depth=3, random_state=config.RANDOM_STATE),
+        RandomForestClassifier(
+            n_estimators=10, max_depth=3, random_state=config.RANDOM_STATE
+        ),
     ]
     for model in models:
-        pipeline = train_model(df_train, model)
-        acc, auc = evaluate(pipeline, df_val)
-        assert 0.0 <= acc <= 1.0
-        assert 0.0 <= auc <= 1.0
+        accuracy, roc_auc = evaluate(train_model(df_train, model), df_val)
+        assert 0.0 <= accuracy <= 1.0
+        assert roc_auc > 0.5, f"{type(model).__name__} should beat random guessing"
 
 
-def test_api_endpoints_with_exported_model():
-    if not config.MODEL_DIR.exists():
-        pytest.skip("Exported model not found; run `uv run export` first.")
+def test_predict_returns_probability(pipeline):
+    probability = predict(pipeline, Customer(**VALID_CUSTOMER))
+    assert 0.0 <= probability <= 1.0
 
-    from churn_prediction.api import app
 
-    client = TestClient(app)
+@pytest.fixture
+def client(pipeline, monkeypatch):
+    """API client whose startup loads the small test pipeline instead of model/."""
+    monkeypatch.setattr(api, "load_model", lambda: pipeline)
+    with TestClient(api.app) as test_client:
+        yield test_client
 
-    home_resp = client.get("/")
-    assert home_resp.status_code == 200
-    assert "Churn Prediction API (Offline Demo)" in home_resp.text
 
-    health_resp = client.get("/health")
-    assert health_resp.status_code == 200
-    assert health_resp.json() == {"status": "ok"}
+def test_api_health_and_demo_page(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Churn Prediction API" in home.text
 
-    pred_resp = client.post("/predict", json=VALID_CUSTOMER)
-    assert pred_resp.status_code == 200
-    body = pred_resp.json()
+
+def test_api_predict_valid_customer(client):
+    response = client.post("/predict", json=VALID_CUSTOMER)
+    assert response.status_code == 200
+    body = response.json()
     assert 0.0 <= body["churn_probability"] <= 1.0
-    assert isinstance(body["churn"], bool)
+    assert body["churn"] == (body["churn_probability"] >= config.THRESHOLD)
 
-    invalid_resp = client.post(
-        "/predict",
-        json={**VALID_CUSTOMER, "contract": "monthly", "tenure": -5},
+
+def test_api_rejects_invalid_customer(client):
+    response = client.post(
+        "/predict", json={**VALID_CUSTOMER, "contract": "monthly", "tenure": -5}
     )
-    assert invalid_resp.status_code == 422
+    assert response.status_code == 422
+
+
+def test_load_model_fails_clearly_when_model_is_missing(tmp_path):
+    from churn_prediction.predict import load_model
+
+    with pytest.raises(FileNotFoundError, match="uv run export"):
+        load_model(tmp_path / "missing")
+
+
+def test_report_ranks_runs_by_accuracy():
+    runs = pd.DataFrame(
+        {
+            "params.model": ["decision_tree", "logistic_regression"],
+            "params.C": [None, "0.1"],
+            "params.max_depth": ["6", None],
+            "metrics.accuracy": [0.80, 0.82],
+            "metrics.roc_auc": [0.84, 0.86],
+        }
+    )
+    report = build_report(runs)
+    assert report.index("logistic_regression") < report.index("| decision_tree")
+    assert "**Champion:** `logistic_regression`" in report

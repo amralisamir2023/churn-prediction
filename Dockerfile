@@ -17,4 +17,8 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8000
 
+# The slim image has no curl, so the check uses Python from the virtual environment.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
+
 CMD ["fastapi", "run", "src/churn_prediction/api.py"]

@@ -9,10 +9,15 @@ wheels/
 # Virtual environments
 .venv
 
+# Data (keep the folder and its README, ignore the CSV files)
+data/*
+!data/README.md
 
-# Data, MLflow artifacts, and exported model
-data/
+# MLflow artifacts and exported model (recreate with uv run train / register / export)
 mlruns/
 mlflow.db
 model/
+
+# Test and tool caches
 .pytest_cache/
+.env

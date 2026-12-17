@@ -1,7 +1,7 @@
 [project]
 name = "churn-prediction"
 version = "0.1.0"
-description = "Add your description here"
+description = "Telco customer churn prediction: MLflow tracking, FastAPI serving and Docker packaging"
 readme = "README.md"
 authors = [
     { name = "omart", email = "omart200519@gmail.com" }
@@ -21,6 +21,7 @@ train = "churn_prediction.train:main"
 register = "churn_prediction.register:main"
 export = "churn_prediction.export:main"
 predict = "churn_prediction.predict:main"
+report = "churn_prediction.report:main"
 
 [build-system]
 requires = ["uv_build>=0.12.1,<0.13.0"]

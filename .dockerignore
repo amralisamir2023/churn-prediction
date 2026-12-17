@@ -3,7 +3,12 @@ data/
 notebooks/
 mlruns/
 mlflow.db
+reports/
 __pycache__/
 .git/
+.github/
 .pytest_cache/
 tests/
+scripts/
+*.bat
+demo_client.py

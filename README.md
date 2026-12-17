@@ -1,52 +1,132 @@
-# Churn Prediction Project
+# Churn Prediction
 
-End-to-end Telco Customer Churn prediction pipeline covering Sections 1–5:
-- **Data Preparation & Cleaning**: `pandas` cleaning, type coercion, and reproducible train/validation split.
-- **Experiment Tracking (3+ Models)**: `MLflow` tracking across `LogisticRegression`, `DecisionTreeClassifier`, and `RandomForestClassifier`.
-- **Model Registry**: Automated selection and registration of the best model with the `@champion` alias.
-- **Model Export**: Standalone model export to `model/` for container portability.
-- **Input Validation & Serving**: `Pydantic` schemas (`Customer`, `Prediction`), `structlog` structured logging, and `FastAPI` REST API.
-- **Containerization**: Production `Dockerfile` and `.dockerignore` using `uv` and `fastapi run`.
+Predict whether a telecom customer will leave (churn), from the Telco Customer Churn dataset.
+The project follows the course sections 1 to 5: data preparation, three models tracked with MLflow,
+a registered champion model, a FastAPI service, and a Docker image.
 
-## Workflow Commands
-
-```bash
-# 1. Sync environment
-uv sync
-
-# 2. Train all 3 model families (9 runs) and log to MLflow
-uv run train
-
-# 3. (Optional) Inspect experiments in MLflow UI
-uv run mlflow ui
-
-# 4. Register the best model as @champion
-uv run register
-
-# 5. Export the @champion model to model/
-uv run export
-
-# 6. Run a sample CLI prediction
-uv run predict
-
-# 7. Run the FastAPI server locally
-uv run fastapi dev src/churn_prediction/api.py
-
-# 8. Run tests
-uv run pytest
+```
+data  ->  train (3 models, MLflow)  ->  register (@champion)  ->  export (model/)  ->  API  ->  Docker
 ```
 
-## Docker Packaging
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 for you)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Windows it needs WSL 2). Keep it open while you use Docker.
+- The dataset file `data/Telco-Customer-Churn.csv` (see [data/README.md](data/README.md))
+
+## Quick start
 
 ```bash
-# Build the image (after running `uv run export`)
+uv sync                  # install the exact libraries from uv.lock
+uv run pytest            # tests (no dataset needed)
+
+uv run train             # train 3 model families (9 runs) and log them to MLflow
+uv run mlflow ui         # optional: compare runs at http://127.0.0.1:5000
+uv run register          # register the best run as churn-model@champion
+uv run export            # copy the champion into model/ (this is what Docker ships)
+uv run report            # write reports/model_comparison.md
+uv run predict           # one sample prediction in the terminal
+uv run fastapi dev src/churn_prediction/api.py   # API on http://127.0.0.1:8000
+```
+
+On Windows you can run everything (tests, training, export, report, Docker build and run) with one command:
+
+```powershell
+.\scripts\run_pipeline.ps1            # add -SkipDocker to stop before Docker
+```
+
+## Docker
+
+`model/` must exist before building, so run `uv run train`, `uv run register` and `uv run export` first.
+
+```bash
 docker build -t churn-api .
-
-# Run the container
-docker run -d --name churn -p 8000:8000 churn-api
-
-# Check logs & test
+docker run -d --rm --name churn -p 8000:8000 churn-api
+docker ps                # STATUS shows "healthy" after a few seconds
 docker logs churn
+docker stop churn
 ```
 
-API docs are available at `http://localhost:8000/docs`.
+Then open:
+
+| URL | What it is |
+| --- | --- |
+| http://localhost:8000/ | demo page: edit a customer and press Predict (works offline) |
+| http://localhost:8000/docs | interactive API docs (Swagger, needs internet for its assets) |
+| http://localhost:8000/health | health check |
+
+Or from the terminal:
+
+```bash
+uv run python demo_client.py     # health check, one valid and one invalid request
+```
+
+## API
+
+`POST /predict` takes the 19 customer fields and returns the churn probability and the decision:
+
+```json
+{"churn_probability": 0.6785, "churn": true}
+```
+
+Invalid values (for example `"contract": "monthly"` or `"tenure": -5`) are rejected with HTTP 422.
+The allowed values for each field are in `src/churn_prediction/schemas.py`.
+
+## Models and results
+
+Three model families are trained with a few settings each (9 runs in MLflow, experiment `churn-prediction`):
+
+| Model | Settings tried |
+| --- | --- |
+| Logistic Regression | `C` = 1.0, 0.1, 0.01 |
+| Decision Tree | `max_depth` = 3, 6, None |
+| Random Forest | 100 trees, `max_depth` = 5, 8, None |
+
+The champion is the run with the best validation accuracy. After `uv run report`, the full comparison table is in
+[reports/model_comparison.md](reports/model_comparison.md). The split is 80/20, stratified, with `random_state=42`.
+
+## Project layout
+
+```
+src/churn_prediction/
+  config.py     paths, feature lists, hyperparameters, MLflow names
+  data.py       load and clean the CSV
+  train.py      train 3 model families, log runs to MLflow
+  register.py   pick the best run, register it, set the @champion alias
+  export.py     copy the champion into model/
+  report.py     write the model comparison table
+  schemas.py    Customer / Prediction (Pydantic validation)
+  predict.py    load the model and predict
+  api.py        FastAPI app (/predict, /health, demo page)
+  templates/    demo page
+tests/          unit and API tests (no dataset or model needed)
+scripts/        run_pipeline.ps1
+Dockerfile      image with the API and the exported model
+```
+
+## Team
+
+Each member owns one part and answers questions about it.
+
+| Part | Files | Owner |
+| --- | --- | --- |
+| Data: loading and cleaning | `data.py`, `test_clean_data` | Amr Ali |
+| Settings and project definition | `config.py`, `pyproject.toml`, `uv.lock`, `README.md` | Hazem |
+| Training: split, pipeline, evaluation, the 3 models, MLflow run logging | `train.py` (whole file), tests for split and models | Mahmoud Abdelhamid |
+| Registry and comparison report | `register.py`, `report.py`, report test | Ofa |
+| Export and automation | `export.py`, `.github/workflows/ci.yml`, `scripts/run_pipeline.ps1`, `demo_client.py`, `run_*.bat` | Omar Tarek |
+| Validation and prediction | `schemas.py`, `predict.py`, schema and predict tests | Mohamed Ayman |
+| API server | `api.py`, `logger.py`, `templates/demo.html`, API tests | Maher |
+| Docker | `Dockerfile`, `.dockerignore` | Louay Essam |
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `Dataset not found at ...` | Put the CSV in `data/` (see `data/README.md`). |
+| `Model not found at ... Run uv run export first.` | Run `uv run train`, `uv run register`, then `uv run export`. |
+| `COPY model/ model/` fails in `docker build` | `model/` is missing: run `uv run export` first. |
+| `docker` cannot connect to the engine | Open Docker Desktop and wait until the engine is running. |
+| Port 8000 is busy | Use `-p 9000:8000` and open `localhost:9000`. |
+| Container starts but the browser cannot reach it | The server must listen on `0.0.0.0`: the image uses `fastapi run`, not `fastapi dev`. |
+| `/docs` looks empty without internet | Use the demo page at `/` instead. |
