@@ -12,8 +12,8 @@ function Step($name, [scriptblock]$cmd) {
     if ($LASTEXITCODE -ne 0) { throw "Step failed: $name" }
 }
 
-if (-not (Test-Path "data/Telco-Customer-Churn.csv")) {
-    throw "Missing data/Telco-Customer-Churn.csv. See data/README.md."
+if (-not (Test-Path "data/IBM-HR-Attrition.csv")) {
+    throw "Missing data/IBM-HR-Attrition.csv. See data/README.md."
 }
 
 Step "Install dependencies" { uv sync --locked }

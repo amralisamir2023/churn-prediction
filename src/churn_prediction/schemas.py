@@ -1,37 +1,49 @@
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 YesNo = Literal["yes", "no"]
-InternetExtra = Literal["yes", "no", "no_internet_service"]
+Rating = Annotated[int, Field(ge=1, le=4)]
 
 
-class Customer(BaseModel):
-    """Input schema validating all 19 customer features before prediction."""
+class Employee(BaseModel):
+    """Input schema validating all 19 employee features before prediction."""
 
-    gender: Literal["female", "male"]
-    seniorcitizen: Literal[0, 1]
-    partner: YesNo
-    dependents: YesNo
-    phoneservice: YesNo
-    multiplelines: Literal["yes", "no", "no_phone_service"]
-    internetservice: Literal["dsl", "fiber_optic", "no"]
-    onlinesecurity: InternetExtra
-    onlinebackup: InternetExtra
-    deviceprotection: InternetExtra
-    techsupport: InternetExtra
-    streamingtv: InternetExtra
-    streamingmovies: InternetExtra
-    contract: Literal["month-to-month", "one_year", "two_year"]
-    paperlessbilling: YesNo
-    paymentmethod: Literal[
-        "electronic_check",
-        "mailed_check",
-        "bank_transfer_(automatic)",
-        "credit_card_(automatic)",
+    businesstravel: Literal["non-travel", "travel_rarely", "travel_frequently"]
+    department: Literal["sales", "research_development", "human_resources"]
+    educationfield: Literal[
+        "life_sciences",
+        "medical",
+        "marketing",
+        "technical_degree",
+        "human_resources",
+        "other",
     ]
-    tenure: int = Field(ge=0)
-    monthlycharges: float = Field(gt=0)
-    totalcharges: float = Field(ge=0)
+    gender: Literal["female", "male"]
+    jobrole: Literal[
+        "healthcare_representative",
+        "human_resources",
+        "laboratory_technician",
+        "manager",
+        "manufacturing_director",
+        "research_director",
+        "research_scientist",
+        "sales_executive",
+        "sales_representative",
+    ]
+    maritalstatus: Literal["single", "married", "divorced"]
+    overtime: YesNo
+    age: int = Field(ge=18, le=70)
+    distancefromhome: int = Field(ge=0)
+    joblevel: int = Field(ge=1, le=5)
+    monthlyincome: float = Field(gt=0)
+    numcompaniesworked: int = Field(ge=0)
+    stockoptionlevel: int = Field(ge=0, le=3)
+    totalworkingyears: int = Field(ge=0)
+    yearsatcompany: int = Field(ge=0)
+    yearssincelastpromotion: int = Field(ge=0)
+    environmentsatisfaction: Rating
+    jobsatisfaction: Rating
+    worklifebalance: Rating
 
 
 class Prediction(BaseModel):

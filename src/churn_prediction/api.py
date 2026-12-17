@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse
 from churn_prediction import config
 from churn_prediction.logger import configure_logging
 from churn_prediction.predict import load_model, predict
-from churn_prediction.schemas import Customer, Prediction
+from churn_prediction.schemas import Employee, Prediction
 
 DEMO_PAGE = Path(__file__).parent / "templates" / "demo.html"
 
@@ -36,9 +36,9 @@ def health() -> dict[str, str]:
 
 
 @app.post("/predict")
-def predict_churn(customer: Customer) -> Prediction:
-    """Validate the customer payload and return churn probability and decision."""
-    probability = predict(app.state.model, customer)
+def predict_churn(employee: Employee) -> Prediction:
+    """Validate the employee payload and return churn probability and decision."""
+    probability = predict(app.state.model, employee)
     return Prediction(
         churn_probability=round(probability, 4),
         churn=probability >= config.THRESHOLD,

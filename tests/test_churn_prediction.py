@@ -14,53 +14,46 @@ from churn_prediction import api, config
 from churn_prediction.data import clean_data
 from churn_prediction.predict import predict
 from churn_prediction.report import build_report
-from churn_prediction.schemas import Customer
+from churn_prediction.schemas import Employee
 from churn_prediction.train import evaluate, split_data, train_model
 
-VALID_CUSTOMER = {
-    "gender": "female",
-    "seniorcitizen": 0,
-    "partner": "yes",
-    "dependents": "no",
-    "phoneservice": "no",
-    "multiplelines": "no_phone_service",
-    "internetservice": "dsl",
-    "onlinesecurity": "no",
-    "onlinebackup": "no",
-    "deviceprotection": "no",
-    "techsupport": "no",
-    "streamingtv": "no",
-    "streamingmovies": "no",
-    "contract": "month-to-month",
-    "paperlessbilling": "yes",
-    "paymentmethod": "electronic_check",
-    "tenure": 1,
-    "monthlycharges": 24.8,
-    "totalcharges": 24.8,
+VALID_EMPLOYEE = {
+    "businesstravel": "travel_frequently",
+    "department": "sales",
+    "educationfield": "marketing",
+    "gender": "male",
+    "jobrole": "sales_representative",
+    "maritalstatus": "single",
+    "overtime": "yes",
+    "age": 29,
+    "distancefromhome": 10,
+    "joblevel": 1,
+    "monthlyincome": 2400,
+    "numcompaniesworked": 3,
+    "stockoptionlevel": 0,
+    "totalworkingyears": 5,
+    "yearsatcompany": 1,
+    "yearssincelastpromotion": 0,
+    "environmentsatisfaction": 2,
+    "jobsatisfaction": 2,
+    "worklifebalance": 2,
 }
 
 CHOICES = {
-    "gender": ["female", "male"],
-    "seniorcitizen": [0, 1],
-    "partner": ["yes", "no"],
-    "dependents": ["yes", "no"],
-    "phoneservice": ["yes", "no"],
-    "multiplelines": ["yes", "no", "no_phone_service"],
-    "internetservice": ["dsl", "fiber_optic", "no"],
-    "onlinesecurity": ["yes", "no", "no_internet_service"],
-    "onlinebackup": ["yes", "no", "no_internet_service"],
-    "deviceprotection": ["yes", "no", "no_internet_service"],
-    "techsupport": ["yes", "no", "no_internet_service"],
-    "streamingtv": ["yes", "no", "no_internet_service"],
-    "streamingmovies": ["yes", "no", "no_internet_service"],
-    "contract": ["month-to-month", "one_year", "two_year"],
-    "paperlessbilling": ["yes", "no"],
-    "paymentmethod": [
-        "electronic_check",
-        "mailed_check",
-        "bank_transfer_(automatic)",
-        "credit_card_(automatic)",
+    "businesstravel": ["non-travel", "travel_rarely", "travel_frequently"],
+    "department": ["sales", "research_development", "human_resources"],
+    "educationfield": [
+        "life_sciences",
+        "medical",
+        "marketing",
+        "technical_degree",
+        "human_resources",
+        "other",
     ],
+    "gender": ["female", "male"],
+    "jobrole": ["sales_executive", "research_scientist", "manager"],
+    "maritalstatus": ["single", "married", "divorced"],
+    "overtime": ["yes", "no"],
 }
 
 
@@ -70,10 +63,19 @@ def make_dataset(rows: int = 300) -> pd.DataFrame:
     records = []
     for _ in range(rows):
         record = {col: rng.choice(values) for col, values in CHOICES.items()}
-        record["tenure"] = rng.randint(0, 72)
-        record["monthlycharges"] = round(rng.uniform(18, 118), 2)
-        record["totalcharges"] = round(record["tenure"] * record["monthlycharges"], 2)
-        churn_chance = 0.6 if record["contract"] == "month-to-month" else 0.1
+        record["age"] = rng.randint(18, 60)
+        record["distancefromhome"] = rng.randint(1, 29)
+        record["joblevel"] = rng.randint(1, 5)
+        record["monthlyincome"] = rng.randint(1000, 20000)
+        record["numcompaniesworked"] = rng.randint(0, 9)
+        record["stockoptionlevel"] = rng.randint(0, 3)
+        record["totalworkingyears"] = rng.randint(0, 40)
+        record["yearsatcompany"] = rng.randint(0, 20)
+        record["yearssincelastpromotion"] = rng.randint(0, 15)
+        record["environmentsatisfaction"] = rng.randint(1, 4)
+        record["jobsatisfaction"] = rng.randint(1, 4)
+        record["worklifebalance"] = rng.randint(1, 4)
+        churn_chance = 0.5 if record["overtime"] == "yes" else 0.1
         record[config.TARGET] = int(rng.random() < churn_chance)
         records.append(record)
     return pd.DataFrame(records)
@@ -90,58 +92,45 @@ def pipeline(dataset):
     return train_model(df_train, LogisticRegression(solver="liblinear"))
 
 
-def test_clean_data_normalizes_and_coerces():
+def test_clean_data_normalizes_and_encodes_target():
     raw = pd.DataFrame(
         {
-            "customerID": ["0001-A", "0002-B"],
-            "gender": ["Female", "Male"],
-            "SeniorCitizen": [0, 1],
-            "Partner": ["Yes", "No"],
-            "Dependents": ["No", "No"],
-            "tenure": [0, 12],
-            "PhoneService": ["No", "Yes"],
-            "MultipleLines": ["No phone service", "Yes"],
-            "InternetService": ["DSL", "Fiber optic"],
-            "OnlineSecurity": ["No", "Yes"],
-            "OnlineBackup": ["Yes", "No"],
-            "DeviceProtection": ["No", "No"],
-            "TechSupport": ["No", "No"],
-            "StreamingTV": ["No", "Yes"],
-            "StreamingMovies": ["No", "No"],
-            "Contract": ["Month-to-month", "One year"],
-            "PaperlessBilling": ["Yes", "No"],
-            "PaymentMethod": ["Electronic check", "Mailed check"],
-            "MonthlyCharges": [29.85, 70.0],
-            "TotalCharges": [" ", "840.0"],
-            "Churn": ["No", "Yes"],
+            "Age": [41, 33],
+            "Attrition": ["Yes", "No"],
+            "BusinessTravel": ["Travel_Rarely", "Non-Travel"],
+            "Department": ["Research  Development", "Sales"],
+            "JobRole": ["Sales Executive", "Research Scientist"],
+            "OverTime": ["Yes", "No"],
+            "MonthlyIncome": [5993, 5130],
         }
     )
     cleaned = clean_data(raw)
-    assert "monthlycharges" in cleaned.columns
-    assert cleaned["contract"].tolist() == ["month-to-month", "one_year"]
-    assert cleaned["internetservice"].tolist() == ["dsl", "fiber_optic"]
-    assert cleaned["totalcharges"].tolist() == [0.0, 840.0]
-    assert cleaned["churn"].tolist() == [0, 1]
+    assert "monthlyincome" in cleaned.columns
+    assert "attrition" not in cleaned.columns
+    assert cleaned["department"].tolist() == ["research_development", "sales"]
+    assert cleaned["jobrole"].tolist() == ["sales_executive", "research_scientist"]
+    assert cleaned["businesstravel"].tolist() == ["travel_rarely", "non-travel"]
+    assert cleaned["churn"].tolist() == [1, 0]
 
 
-def test_customer_schema_accepts_valid_and_rejects_invalid():
-    assert Customer(**VALID_CUSTOMER).tenure == 1
+def test_employee_schema_accepts_valid_and_rejects_invalid():
+    assert Employee(**VALID_EMPLOYEE).age == 29
 
     for bad in (
-        {"contract": "monthly"},
-        {"tenure": -5},
-        {"monthlycharges": 0},
-        {"seniorcitizen": 2},
+        {"businesstravel": "sometimes"},
+        {"age": -5},
+        {"monthlyincome": 0},
+        {"jobsatisfaction": 5},
         {"gender": "other"},
     ):
         with pytest.raises(ValidationError):
-            Customer(**{**VALID_CUSTOMER, **bad})
+            Employee(**{**VALID_EMPLOYEE, **bad})
 
 
-def test_customer_schema_rejects_missing_field():
-    incomplete = {k: v for k, v in VALID_CUSTOMER.items() if k != "contract"}
+def test_employee_schema_rejects_missing_field():
+    incomplete = {k: v for k, v in VALID_EMPLOYEE.items() if k != "overtime"}
     with pytest.raises(ValidationError):
-        Customer(**incomplete)
+        Employee(**incomplete)
 
 
 def test_split_is_stratified_and_reproducible(dataset):
@@ -168,7 +157,7 @@ def test_three_models_train_and_evaluate(dataset):
 
 
 def test_predict_returns_probability(pipeline):
-    probability = predict(pipeline, Customer(**VALID_CUSTOMER))
+    probability = predict(pipeline, Employee(**VALID_EMPLOYEE))
     assert 0.0 <= probability <= 1.0
 
 
@@ -187,17 +176,17 @@ def test_api_health_and_demo_page(client):
     assert "Churn Prediction API" in home.text
 
 
-def test_api_predict_valid_customer(client):
-    response = client.post("/predict", json=VALID_CUSTOMER)
+def test_api_predict_valid_employee(client):
+    response = client.post("/predict", json=VALID_EMPLOYEE)
     assert response.status_code == 200
     body = response.json()
     assert 0.0 <= body["churn_probability"] <= 1.0
     assert body["churn"] == (body["churn_probability"] >= config.THRESHOLD)
 
 
-def test_api_rejects_invalid_customer(client):
+def test_api_rejects_invalid_employee(client):
     response = client.post(
-        "/predict", json={**VALID_CUSTOMER, "contract": "monthly", "tenure": -5}
+        "/predict", json={**VALID_EMPLOYEE, "businesstravel": "sometimes", "age": -5}
     )
     assert response.status_code == 422
 

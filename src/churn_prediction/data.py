@@ -8,11 +8,11 @@ log = structlog.get_logger()
 
 
 def load_data(path: Path = config.DATA_PATH) -> pd.DataFrame:
-    """Load the raw Telco Customer Churn CSV dataset."""
+    """Load the raw IBM HR Employee Attrition CSV dataset."""
     if not path.exists():
         raise FileNotFoundError(
             f"Dataset not found at {path}. "
-            "Put the Telco CSV file in the data/ folder."
+            "Put the IBM HR Attrition CSV file in the data/ folder."
         )
     df = pd.read_csv(path)
     log.info("data_loaded", rows=len(df), columns=df.shape[1])
@@ -20,24 +20,22 @@ def load_data(path: Path = config.DATA_PATH) -> pd.DataFrame:
 
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Clean column names, string values, totalcharges, and churn target."""
+    """Clean column names, text values, and the attrition (churn) target."""
     df = df.copy()
     df.columns = df.columns.str.lower().str.replace(" ", "_")
 
     text_columns = list(df.select_dtypes(exclude="number").columns)
     for col in text_columns:
-        df[col] = df[col].str.lower().str.replace(" ", "_")
+        df[col] = (
+            df[col].str.lower().str.strip().str.replace(r"\s+", "_", regex=True)
+        )
 
-    df.totalcharges = pd.to_numeric(
-        df.totalcharges,
-        errors="coerce",
-    ).fillna(0)
-
-    df.churn = (df.churn == "yes").astype(int)
+    df = df.rename(columns={config.RAW_TARGET: config.TARGET})
+    df[config.TARGET] = (df[config.TARGET] == "yes").astype(int)
 
     log.info(
         "data_cleaned",
         rows=len(df),
-        churn_rate=round(float(df.churn.mean()), 3),
+        churn_rate=round(float(df[config.TARGET].mean()), 3),
     )
     return df

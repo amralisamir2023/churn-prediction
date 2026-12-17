@@ -1,6 +1,7 @@
 # Churn Prediction
 
-Predict whether a telecom customer will leave (churn), from the Telco Customer Churn dataset.
+Predict whether an employee will leave the company (churn / attrition), from the IBM HR Employee Attrition dataset
+(1,470 employees, about 16% left).
 The project follows the course sections 1 to 5: data preparation, three models tracked with MLflow,
 a registered champion model, a FastAPI service, and a Docker image.
 
@@ -12,7 +13,7 @@ data  ->  train (3 models, MLflow)  ->  register (@champion)  ->  export (model/
 
 - [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 for you)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Windows it needs WSL 2). Keep it open while you use Docker.
-- The dataset file `data/Telco-Customer-Churn.csv` (see [data/README.md](data/README.md))
+- The dataset file `data/IBM-HR-Attrition.csv` (already included, see [data/README.md](data/README.md))
 
 ## Quick start
 
@@ -51,7 +52,7 @@ Then open:
 
 | URL | What it is |
 | --- | --- |
-| http://localhost:8000/ | demo page: edit a customer and press Predict (works offline) |
+| http://localhost:8000/ | demo page: edit an employee and press Predict (works offline) |
 | http://localhost:8000/docs | interactive API docs (Swagger, needs internet for its assets) |
 | http://localhost:8000/health | health check |
 
@@ -63,13 +64,13 @@ uv run python demo_client.py     # health check, one valid and one invalid reque
 
 ## API
 
-`POST /predict` takes the 19 customer fields and returns the churn probability and the decision:
+`POST /predict` takes the 19 employee fields and returns the churn probability and the decision:
 
 ```json
-{"churn_probability": 0.6785, "churn": true}
+{"churn_probability": 0.9389, "churn": true}
 ```
 
-Invalid values (for example `"contract": "monthly"` or `"tenure": -5`) are rejected with HTTP 422.
+Invalid values (for example `"businesstravel": "sometimes"` or `"age": -5`) are rejected with HTTP 422.
 The allowed values for each field are in `src/churn_prediction/schemas.py`.
 
 ## Models and results
@@ -82,7 +83,9 @@ Three model families are trained with a few settings each (9 runs in MLflow, exp
 | Decision Tree | `max_depth` = 3, 6, None |
 | Random Forest | 100 trees, `max_depth` = 5, 8, None |
 
-The champion is the run with the best validation accuracy. After `uv run report`, the full comparison table is in
+The champion is the run with the best validation accuracy: Logistic Regression with `C` = 1.0
+(accuracy 0.8776, ROC AUC 0.7909). Only about 16% of the employees left, so a model that always answers "stays" already scores
+about 0.84 accuracy; the ROC AUC is the fairer comparison (Random Forest with `max_depth` = 8 has the best one, 0.8164). After `uv run report`, the full comparison table is in
 [reports/model_comparison.md](reports/model_comparison.md). The split is 80/20, stratified, with `random_state=42`.
 
 ## Project layout
@@ -95,7 +98,7 @@ src/churn_prediction/
   register.py   pick the best run, register it, set the @champion alias
   export.py     copy the champion into model/
   report.py     write the model comparison table
-  schemas.py    Customer / Prediction (Pydantic validation)
+  schemas.py    Employee / Prediction (Pydantic validation)
   predict.py    load the model and predict
   api.py        FastAPI app (/predict, /health, demo page)
   templates/    demo page

@@ -2,28 +2,34 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-DATA_PATH = PROJECT_ROOT / "data" / "Telco-Customer-Churn.csv"
+DATA_PATH = PROJECT_ROOT / "data" / "IBM-HR-Attrition.csv"
 MODEL_DIR = PROJECT_ROOT / "model"
 
+# In this dataset "churn" means an employee who leaves the company (column Attrition).
+RAW_TARGET = "attrition"
 TARGET = "churn"
-NUMERICAL = ["tenure", "monthlycharges", "totalcharges"]
+NUMERICAL = [
+    "age",
+    "distancefromhome",
+    "joblevel",
+    "monthlyincome",
+    "numcompaniesworked",
+    "stockoptionlevel",
+    "totalworkingyears",
+    "yearsatcompany",
+    "yearssincelastpromotion",
+    "environmentsatisfaction",
+    "jobsatisfaction",
+    "worklifebalance",
+]
 CATEGORICAL = [
+    "businesstravel",
+    "department",
+    "educationfield",
     "gender",
-    "seniorcitizen",
-    "partner",
-    "dependents",
-    "phoneservice",
-    "multiplelines",
-    "internetservice",
-    "onlinesecurity",
-    "onlinebackup",
-    "deviceprotection",
-    "techsupport",
-    "streamingtv",
-    "streamingmovies",
-    "contract",
-    "paperlessbilling",
-    "paymentmethod",
+    "jobrole",
+    "maritalstatus",
+    "overtime",
 ]
 
 TEST_SIZE = 0.2

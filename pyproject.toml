@@ -1,7 +1,7 @@
 [project]
 name = "churn-prediction"
 version = "0.1.0"
-description = "Telco customer churn prediction: MLflow tracking, FastAPI serving and Docker packaging"
+description = "Employee churn (attrition) prediction on the IBM HR dataset: MLflow tracking, FastAPI serving and Docker packaging"
 readme = "README.md"
 authors = [
     { name = "omart", email = "omart200519@gmail.com" }

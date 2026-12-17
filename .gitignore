@@ -12,6 +12,7 @@ wheels/
 # Data (keep the folder and its README, ignore the CSV files)
 data/*
 !data/README.md
+!data/IBM-HR-Attrition.csv
 
 # MLflow artifacts and exported model (recreate with uv run train / register / export)
 mlruns/

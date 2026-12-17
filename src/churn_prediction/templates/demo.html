@@ -19,31 +19,31 @@
 <body>
   <h1>Churn Prediction API</h1>
   <div class="card">
-    <p>Edit the customer JSON below to test <code>POST /predict</code> and <code>GET /health</code>.
+    <p>Edit the employee JSON below to test <code>POST /predict</code> and <code>GET /health</code>.
        This page needs no internet. The full interactive docs are at <a href="/docs">/docs</a> (they load assets from a CDN).</p>
     <textarea id="payload">{
-  "gender": "female",
-  "seniorcitizen": 0,
-  "partner": "yes",
-  "dependents": "no",
-  "phoneservice": "no",
-  "multiplelines": "no_phone_service",
-  "internetservice": "dsl",
-  "onlinesecurity": "no",
-  "onlinebackup": "no",
-  "deviceprotection": "no",
-  "techsupport": "no",
-  "streamingtv": "no",
-  "streamingmovies": "no",
-  "contract": "month-to-month",
-  "paperlessbilling": "yes",
-  "paymentmethod": "electronic_check",
-  "tenure": 1,
-  "monthlycharges": 24.8,
-  "totalcharges": 24.8
+  "businesstravel": "travel_frequently",
+  "department": "sales",
+  "educationfield": "marketing",
+  "gender": "male",
+  "jobrole": "sales_representative",
+  "maritalstatus": "single",
+  "overtime": "yes",
+  "age": 29,
+  "distancefromhome": 10,
+  "joblevel": 1,
+  "monthlyincome": 2400,
+  "numcompaniesworked": 3,
+  "stockoptionlevel": 0,
+  "totalworkingyears": 5,
+  "yearsatcompany": 1,
+  "yearssincelastpromotion": 0,
+  "environmentsatisfaction": 2,
+  "jobsatisfaction": 2,
+  "worklifebalance": 2
 }</textarea>
     <div>
-      <button onclick="sendPredict()">Predict churn (POST /predict)</button>
+      <button onclick="sendPredict()">Predict attrition (POST /predict)</button>
       <button class="secondary" onclick="checkHealth()">Check health (GET /health)</button>
       <button class="warn" onclick="loadInvalid()">Load invalid input (expect 422)</button>
     </div>
@@ -77,8 +77,8 @@
     function loadInvalid() {
       try {
         const obj = JSON.parse(document.getElementById('payload').value);
-        obj.contract = 'monthly';
-        obj.tenure = -5;
+        obj.businesstravel = 'sometimes';
+        obj.age = -5;
         document.getElementById('payload').value = JSON.stringify(obj, null, 2);
       } catch (e) { out.textContent = 'The JSON in the box is not valid: ' + e; }
     }
